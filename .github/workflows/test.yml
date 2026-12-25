@@ -33,7 +33,7 @@ jobs:
     # consumer would check it. `py.typed` tells every consumer's checker to
     # trust the annotations, so something has to check them.
     name: Lint and type-check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,17 +72,17 @@ jobs:
       matrix:
         include:
           # Ubuntu full matrix over every supported version
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.9"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.10"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.11"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.12"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.13"
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             python-version: "3.14"
           # Windows/macOS matrix edges (oldest + newest supported)
           - os: windows-latest
@@ -119,7 +119,7 @@ jobs:
   # releases, so a floor that no longer works would otherwise go unnoticed.
   floors:
     name: Test at the declared dependency floors
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -165,7 +165,7 @@ jobs:
   # and the `pytftp` script saying which extra it needs.
   bare-install:
     name: Import the bare install (py${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -193,7 +193,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-24.04, windows-latest, macos-latest]
         python-version: ["3.9", "3.14"] # oldest + newest supported
     defaults:
       run:
@@ -232,7 +232,7 @@ jobs:
   # line tests) are not measured.
   coverage:
     name: Coverage report
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
