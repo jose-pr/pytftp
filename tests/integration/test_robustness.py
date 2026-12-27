@@ -215,9 +215,11 @@ def test_server_resumes_a_stalled_handler_from_another_thread(make_server):
             self.eof = False
             self.lock = threading.Lock()
             self.wakeup = None
+            self.hooked = threading.Event()
 
         def set_wakeup(self, callback):
             self.wakeup = callback
+            self.hooked.set()
 
         def feed(self, data, eof=False):
             with self.lock:
@@ -247,6 +249,7 @@ def test_server_resumes_a_stalled_handler_from_another_thread(make_server):
     payload = os.urandom(3000)
 
     def producer():
+        stream.hooked.wait(10)  # the server hooks the stream once it is opened
         for i in range(0, len(payload), 700):
             time.sleep(0.05)
             stream.feed(payload[i : i + 700])
