@@ -5,10 +5,8 @@ Ground truth is the datagrams the tests write into a capture, never the plugin's
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
-import pathlib
 import subprocess
 import sys
 import uuid
@@ -18,6 +16,8 @@ import pytest
 pktcap = pytest.importorskip("pktcap")
 
 import tftp.capture
+from capture_cases.build import plain_script
+from conftest import CAPTURES
 from tftp import TFTPOpcode
 from tftp.capture import (
     FlowTracker,
@@ -371,15 +371,6 @@ def test_pktcap_plugins_lists_the_four_keys_and_the_layer(need_command, tmp_path
 
 # -- following a transfer across its ports --------------------------------------------------
 
-_CASES = pathlib.Path(__file__).resolve().parent / "capture_cases"
-
-
-def _script():
-    spec = importlib.util.spec_from_file_location("capture_cases_build", _CASES / "build.py")
-    build = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(build)
-    return build.plain_script()
-
 
 def _dissected(capture, registry):
     return list(pktcap.read_dissected(str(capture), dissector=pktcap.FrameDissector(registry)))
@@ -397,8 +388,8 @@ def _opcode_name(payload):
 
 
 def test_every_datagram_of_a_transfer_carries_its_layer_and_its_session_whatever_its_ports():
-    frames, tracker, _ = _followed(_CASES / "plain.pcap")
-    script = _script()
+    frames, tracker, _ = _followed(CAPTURES / "plain.pcap")
+    script = plain_script()
     assert len(frames) == len(script)
     # The wire says which transfer a datagram is of: the client's port, the same in both directions.
     clients = (2000, 2001, 2002, 2003)
@@ -420,7 +411,7 @@ def test_every_datagram_of_a_transfer_carries_its_layer_and_its_session_whatever
 def test_a_frame_the_tracker_cannot_attribute_or_that_has_no_udp_is_left_as_it_was():
     for name in ("plain.pcap", "wifi.pcapng", "vlan_fragments.pcapng"):
         registry = _registry()
-        before = _dissected(_CASES / name, registry)
+        before = _dissected(CAPTURES / name, registry)
         after = list(follow_transfers(iter(before), FlowTracker()))
         assert len(after) == len(before)
         for old, new in zip(before, after):
@@ -429,7 +420,7 @@ def test_a_frame_the_tracker_cannot_attribute_or_that_has_no_udp_is_left_as_it_w
 
 
 def test_a_datagram_a_snap_length_cut_is_followed_by_the_tracker_and_left_alone_as_a_frame():
-    frames, tracker, _ = _followed(_CASES / "cut.pcap")
+    frames, tracker, _ = _followed(CAPTURES / "cut.pcap")
     layers = [f.layer(TFTPLayer) for f in frames]
     assert [None if layer is None else layer.opcode for layer in layers] == ["RRQ", "DATA", None, "ACK"]
     (transfer,) = tracker.transfers
@@ -438,8 +429,8 @@ def test_a_datagram_a_snap_length_cut_is_followed_by_the_tracker_and_left_alone_
 
 
 def test_a_request_to_the_request_port_has_its_layer_replaced_by_one_with_the_session():
-    frames, tracker, registry = _followed(_CASES / "plain.pcap")
-    plain = _dissected(_CASES / "plain.pcap", registry)
+    frames, tracker, registry = _followed(CAPTURES / "plain.pcap")
+    plain = _dissected(CAPTURES / "plain.pcap", registry)
     first, before = frames[0].layer(TFTPLayer), plain[0].layer(TFTPLayer)
     assert before.session is None and first == before._replace(session=tracker.transfers[0].session)
     assert len(frames[0].layers) == len(plain[0].layers)  # replaced, not added
@@ -453,8 +444,8 @@ def test_a_datagram_to_the_request_port_the_tracker_does_not_follow_keeps_its_la
 
 
 def test_pktcaps_filter_selects_one_transfers_data_by_its_session_and_nothing_else():
-    frames, tracker, registry = _followed(_CASES / "plain.pcap")
-    script = _script()
+    frames, tracker, registry = _followed(CAPTURES / "plain.pcap")
+    script = plain_script()
     first = next(t for t in tracker.transfers if t.filename == "boot/ipxe.efi")
     # Ground truth: the DATA the server sent from the transfer's own port, counted off the wire script.
     wanted = [i for i, (_, source, _, payload) in enumerate(script) if source[1] == 40001 and payload[1] == 3]
@@ -476,7 +467,7 @@ def test_pktcaps_filter_selects_one_transfers_data_by_its_session_and_nothing_el
 
 
 def test_the_session_is_in_the_record_a_frame_makes():
-    frames, tracker, _ = _followed(_CASES / "plain.pcap")
+    frames, tracker, _ = _followed(CAPTURES / "plain.pcap")
     record = pktcap.frame_record(frames[3])
     (layer,) = [entry for entry in record["layers"] if entry["layer"] == "tftp"]
     assert (layer["opcode"], layer["block"], layer["session"]) == ("DATA", 1, tracker.transfers[0].session)
@@ -485,12 +476,12 @@ def test_the_session_is_in_the_record_a_frame_makes():
 
 def test_following_is_lazy_and_keeps_the_order_of_the_frames():
     tracker = FlowTracker()
-    followed = follow_transfers(iter(_dissected(_CASES / "plain.pcap", _registry())), tracker)
+    followed = follow_transfers(iter(_dissected(CAPTURES / "plain.pcap", _registry())), tracker)
     assert iter(followed) is followed and tracker.transfers == []
     first = next(followed)
     assert first.layer(TFTPLayer).opcode == "RRQ" and len(tracker.transfers) == 1
     times = [first.time] + [frame.time for frame in followed]
-    assert times == sorted(times) and len(times) == len(_script())
+    assert times == sorted(times) and len(times) == len(plain_script())
 
 
 def test_closing_the_followed_frames_closes_the_source_they_came_from():
@@ -498,7 +489,7 @@ def test_closing_the_followed_frames_closes_the_source_they_came_from():
 
     def source():
         try:
-            yield from _dissected(_CASES / "plain.pcap", _registry())
+            yield from _dissected(CAPTURES / "plain.pcap", _registry())
         finally:
             closed.append(True)
 

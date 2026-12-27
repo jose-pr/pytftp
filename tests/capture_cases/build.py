@@ -1,25 +1,32 @@
 """The captures `tests/test_capture_output.py` reads, and the output `pytftp capture` gives for each.
 
-    python tests/capture_cases/build.py                    # write the captures
+    python tests/capture_cases/build.py                    # write the captures, as hex
     python tests/capture_cases/build.py --expected [NAME]  # record the command's output
 
-A capture is data: fixed times, loopback and documentation addresses only. The
-expected output is recorded by the command as it is when this runs, so a change
-to it is a change to a file under `expected/`, visible in the diff: what it wrote
-to standard output (`.out`), to standard error (`.err`) and its exit status
-(`.status`).
+A capture is data: fixed times, loopback and documentation addresses only. It is
+kept as hex text in `NAME.hex` and turned into the file `NAME` in a temporary
+directory to be read. The expected output is recorded by the command as it is
+when this runs, so a change to it is a change to a file under `expected/`,
+visible in the diff: what it wrote to standard output (`.out`), to standard error
+(`.err`), its exit status (`.status`), and the size and SHA-256 of each file it
+extracted (`extract.json`).
 """
 
 from __future__ import annotations
 
+import atexit
+import functools
+import hashlib
+import json
 import os
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Union
 
 from tftp import TFTPOpcode
 from tftp.packet import encode_ack, encode_data, encode_error, encode_oack, encode_request
@@ -60,7 +67,7 @@ def _pattern(length: int, seed: int = 0) -> bytes:
 def plain_script() -> List[Datagram]:
     """IPv4 datagrams of four transfers and two strays, in the order they were seen.
 
-    ``plain.pcap`` is committed as the library's own pcap writer wrote this script once;
+    ``plain.pcap.hex`` holds what the library's own pcap writer wrote for this script once;
     a test writes it again through ``pktcap`` and compares.
     """
     script: List[Datagram] = []
@@ -264,7 +271,7 @@ def cut() -> bytes:
     return pcap(records, linktype=101)
 
 
-#: Captures this module writes; ``plain.pcap`` is only committed.
+#: Captures this module writes; ``plain.pcap.hex`` is only committed.
 BUILT = {
     "vlan_fragments.pcapng": vlan_fragments,
     "cooked_v6.pcapng": cooked_v6,
@@ -277,7 +284,19 @@ CAPTURES = ("plain.pcap", *BUILT)
 
 def write_captures(directory: Path = HERE) -> None:
     for name, build in BUILT.items():
-        (directory / name).write_bytes(build())
+        lines = textwrap.wrap(build().hex(), 64)
+        (directory / (name + ".hex")).write_bytes("".join(line + "\n" for line in lines).encode("ascii"))
+
+
+@functools.lru_cache(maxsize=None)
+def unpacked() -> Path:
+    """A temporary directory holding every capture, decoded from its hex; removed at exit."""
+    directory = Path(tempfile.mkdtemp(prefix="tftp-captures-"))
+    atexit.register(shutil.rmtree, str(directory), ignore_errors=True)
+    for name in CAPTURES:
+        text = (HERE / (name + ".hex")).read_text(encoding="ascii")
+        (directory / name).write_bytes(bytes.fromhex(text))
+    return directory
 
 
 # -- the command's output -----------------------------------------------------------------
@@ -307,24 +326,32 @@ def run_extract(capture: Path, directory: Path) -> Tuple[bytes, bytes, int, Dict
     return out, err, status, files
 
 
+def digests(files: Dict[str, bytes]) -> Dict[str, Dict[str, Union[int, str]]]:
+    """The size and SHA-256 of each file: what is kept of an extracted one."""
+    return {
+        name: {"size": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in files.items()
+    }
+
+
 def record_expected(names: List[str]) -> None:
+    captures = unpacked()
     for name in names or CAPTURES:
         target = EXPECTED / Path(name).stem
         shutil.rmtree(target, ignore_errors=True)
         target.mkdir(parents=True)
         for variant, extra in VARIANTS.items():
-            out, err, status = run_capture(HERE / name, extra)
+            out, err, status = run_capture(captures / name, extra)
             (target / (variant + ".out")).write_bytes(out)
             (target / (variant + ".err")).write_bytes(err)
             (target / (variant + ".status")).write_bytes(b"%d\n" % status)
         with tempfile.TemporaryDirectory() as scratch:
-            out, err, status, files = run_extract(HERE / name, Path(scratch) / "files")
+            out, err, status, files = run_extract(captures / name, Path(scratch) / "files")
         (target / (EXTRACT + ".out")).write_bytes(out)
         (target / (EXTRACT + ".err")).write_bytes(err)
         (target / (EXTRACT + ".status")).write_bytes(b"%d\n" % status)
-        for file_name, content in files.items():
-            (target / EXTRACT).mkdir(exist_ok=True)
-            (target / EXTRACT / file_name).write_bytes(content)
+        if files:
+            text = json.dumps(digests(files), indent=2) + "\n"
+            (target / (EXTRACT + ".json")).write_bytes(text.encode("utf-8"))
 
 
 if __name__ == "__main__":

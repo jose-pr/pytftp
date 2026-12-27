@@ -65,8 +65,8 @@ not a pass, and a rising skip count beside a falling pass count is a signal, not
 | `test_capture.py` | packet events, trace hooks, reading a capture through pktcap, flow reconstruction, filters |
 | `test_capture_dissector.py` | the TFTP dissector: pktcap's contract, where it registers, the record it makes |
 | `test_capture_plugin.py` | the pktcap plugin: its keys, that the library's filter and pktcap's select the same datagrams, the refusals, which datagrams carry the layer, `follow_transfers` and the filter by the transfer, and pktcap's own command with the plugin named |
-| `test_capture_output.py` | what `pytftp capture` writes to standard output and standard error, and its status, for the committed captures, octet for octet; and that its listing is the one it printed before it was pktcap's but for what the test names |
-| `capture_cases/` | the committed captures and the output recorded for each (`expected/`: `.out`, `.err`, `.status`); `listing_before/` is the listing as it was before; `capture_cases/build.py` writes them |
+| `test_capture_output.py` | what `pytftp capture` writes to standard output and standard error, and its status, for the stored captures, octet for octet; and that its listing is the one it printed before it was pktcap's but for what the test names |
+| `capture_cases/` | the captures as hex text (`NAME.hex`, decoded into a temporary directory, `conftest.CAPTURES`) and the output recorded for each (`expected/`: `.out`, `.err`, `.status`, and `extract.json`, the size and SHA-256 of each extracted file); `listing_before/` is the listing as it was before; `capture_cases/build.py` writes them |
 | `integration/` | real sockets and processes on loopback only; `tests/conftest.py` applies to both it and the top level |
 | `integration/test_client_server.py` | the clients against the server over loopback |
 | `integration/test_aio.py` | the asyncio client and server on a real loop |
@@ -151,8 +151,8 @@ of the peers installed skips less.
   console event goes to every process on the console.
 - `capture_cases/build.py` writes the captures (`python tests/capture_cases/build.py`) and records the
   output of `pytftp capture` for each (`--expected [NAME]`): a capture is data, with fixed times and
-  loopback and documentation addresses only, and an expected output is re-recorded only when the
-  command's output is meant to change.
+  loopback and documentation addresses only, and is committed as hex, never as a binary file; an
+  expected output is re-recorded only when the command's output is meant to change.
 
 ## The conformance suite
 

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import os
-import pathlib
 import subprocess
 import sys
 
@@ -16,7 +15,7 @@ import pytest
 
 pktcap = pytest.importorskip("pktcap")
 pytest.importorskip("duho")
-from conftest import RequestSpy
+from conftest import CAPTURES, RequestSpy
 from pktcap import CapturedDatagram
 
 import tftp
@@ -25,8 +24,7 @@ from tftp.capture import ReplayedTransfers, replay_transfers
 from tftp.cli import main
 from tftp.packet import encode_ack, encode_data, encode_error, encode_request
 
-_CASES = pathlib.Path(__file__).resolve().parent.parent / "capture_cases"
-_PLAIN = str(_CASES / "plain.pcap")
+_PLAIN = str(CAPTURES / "plain.pcap")
 
 CLIENT, SERVER = ("192.0.2.5", 2000), ("192.0.2.1", 69)
 

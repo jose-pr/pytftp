@@ -3,5 +3,5 @@
 # diffs and hides real changes inside whitespace churn.
 * text=auto eol=lf
 
-# Captured bytes and the output recorded for them are kept as written.
-tests/capture_cases/** -text
+# The output recorded for the captures is compared byte for byte.
+tests/capture_cases/expected/** -text

@@ -17,10 +17,10 @@ pytest.importorskip("duho")
 
 import tftp  # noqa: E402
 import tftp.options  # noqa: E402
-from conftest import free_ports  # noqa: E402
+from conftest import CAPTURES, free_ports  # noqa: E402
 from tftp.cli import main  # noqa: E402
 
-_CASES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "capture_cases")
+_CASES = str(CAPTURES)
 
 
 def _port(server) -> str:

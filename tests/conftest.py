@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import http.server
 import os
-import pathlib
 import random
 import socket
 import threading
@@ -12,6 +11,7 @@ import pytest
 
 import tftp
 import tftp.relay
+from capture_cases import build
 from tftp.options import Negotiated
 from tftp.packet import decode
 
@@ -348,8 +348,8 @@ def served(tmp_path, monkeypatch):
         item.close()
 
 
-#: A committed capture that the examples' ``boot.pcapng`` stands for.
-CAPTURES = pathlib.Path(__file__).resolve().parent / "capture_cases"
+#: The captures of ``capture_cases`` as files; ``plain.pcap`` stands for the examples' ``boot.pcapng``.
+CAPTURES = build.unpacked()
 
 
 def substitute(code, server, root):

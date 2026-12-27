@@ -1,0 +1,14 @@
+{
+  "c1-ipxe.efi": {
+    "size": 1124,
+    "sha256": "307326920e4a9dbf5da2a0387fcc47f39ad66c58a73d34ab737dd810c7e72859"
+  },
+  "c2-Net_Ascii.txt": {
+    "size": 14,
+    "sha256": "b6285c57e8797db5d4c51c80d6f11938afda9b11c6a003549709189e9b4b92a2"
+  },
+  "c4-holey.bin.partial": {
+    "size": 512,
+    "sha256": "3345fe9296d570f11c73fcf33424fc5a539f653c4d54e31f1e8c8183400900ec"
+  }
+}

@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import copy
-import importlib.util
 import json
-import pathlib
 import pickle
 import random
 import subprocess
@@ -16,11 +14,11 @@ import pytest
 pktcap = pytest.importorskip("pktcap")
 
 import tftp.capture
+from capture_cases.build import plain_script
+from conftest import CAPTURES
 from tftp import TFTPOpcode
 from tftp.capture import TFTPLayer, dissect_tftp, register_tftp_dissector
 from tftp.packet import encode_ack, encode_data, encode_error, encode_oack, encode_request
-
-_CASES = pathlib.Path(__file__).resolve().parent / "capture_cases"
 
 #: One well-formed packet of every opcode, and what a reader of the wire sees in it.
 SAMPLES = {
@@ -93,21 +91,14 @@ def test_a_tftp_layer_has_a_repr_that_is_a_constructor_call_and_survives_copy_an
 
 def _read(registry):
     dissector = pktcap.FrameDissector(registry)
-    return list(pktcap.read_dissected(str(_CASES / "plain.pcap"), dissector=dissector))
-
-
-def _plain_script():
-    spec = importlib.util.spec_from_file_location("capture_cases_build", _CASES / "build.py")
-    build = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(build)
-    return build.plain_script()
+    return list(pktcap.read_dissected(str(CAPTURES / "plain.pcap"), dissector=dissector))
 
 
 def test_a_capture_is_dissected_on_the_request_port_and_nowhere_else():
     registry = pktcap.DissectorRegistry()
     register_tftp_dissector(registry)
     frames = _read(registry)
-    script = _plain_script()
+    script = plain_script()
     assert len(frames) == len(script)
     # Ground truth is the script the capture was built from: the datagrams to port 69 that are TFTP.
     expected = [
@@ -217,7 +208,7 @@ _LISTED = {
 
 @pytest.mark.parametrize("index", sorted(_LISTED))
 def test_the_summary_of_each_opcode_is_the_line_the_listing_printed(index):
-    payload = _plain_script()[index][3]
+    payload = plain_script()[index][3]
     layer = dissect_tftp(payload).layer
     assert layer.summary() == _LISTED[index]
     assert layer._replace(session="c7").summary() == "[c7] " + _LISTED[index]
